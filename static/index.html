@@ -1,0 +1,1562 @@
+<!DOCTYPE html>
+<html lang="zh-CN" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>159915 · 创业板ETF 量化终端</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/lightweight-charts@4.2.3/dist/lightweight-charts.standalone.production.js"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/marked@14.1.2/marked.min.js"></script>
+  <style>
+    :root {
+      --bg-app: #0B0E14;
+      --bg-card: #12161F;
+      --bg-elevated: #181D29;
+      --border-hair: rgba(255, 255, 255, 0.07);
+      --border-hover: rgba(255, 255, 255, 0.14);
+      --text-main: #E6EAF2;
+      --text-sub: #8A94A6;
+      --text-dim: #5B6475;
+      --up: #F23645;
+      --dn: #089981;
+      --mid: #F59E0B;
+      --accent: #3B82F6;
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background-color: var(--bg-app);
+      color: var(--text-main);
+      font-family: -apple-system, BlinkMacSystemFont, "Inter", "SF Pro Text", "PingFang SC", "Microsoft YaHei", sans-serif;
+      -webkit-font-smoothing: antialiased;
+      overflow-x: hidden;
+    }
+
+    .num {
+      font-variant-numeric: tabular-nums;
+      font-feature-settings: "tnum";
+    }
+
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-hair);
+      border-radius: 10px;
+    }
+
+    .card-hover {
+      transition: border-color 0.18s ease;
+    }
+    .card-hover:hover {
+      border-color: var(--border-hover);
+    }
+
+    .c-up { color: var(--up); }
+    .c-dn { color: var(--dn); }
+    .c-mid { color: var(--mid); }
+    .c-accent { color: var(--accent); }
+
+    .badge-up { background: rgba(242, 54, 69, 0.13); color: #F23645; }
+    .badge-dn { background: rgba(8, 153, 129, 0.14); color: #089981; }
+    .badge-mid { background: rgba(245, 158, 11, 0.13); color: #F59E0B; }
+    .badge-muted { background: rgba(255, 255, 255, 0.06); color: #9CA3AF; }
+
+    /* Subtle dark buttons */
+    .btn-ghost {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      height: 30px;
+      padding: 0 11px;
+      border-radius: 7px;
+      font-size: 12px;
+      font-weight: 500;
+      color: #CBD5E1;
+      background: #181D29;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      cursor: pointer;
+      transition: all 0.15s ease;
+      white-space: nowrap;
+    }
+    .btn-ghost:hover:not(:disabled) {
+      background: #1F2636;
+      border-color: rgba(255, 255, 255, 0.16);
+      color: #F8FAFC;
+    }
+    .btn-ghost:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    .btn-primary-subtle {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      height: 36px;
+      padding: 0 14px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 500;
+      color: #F8FAFC;
+      background: rgba(59, 130, 246, 0.18);
+      border: 1px solid rgba(59, 130, 246, 0.45);
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .btn-primary-subtle:hover:not(:disabled) {
+      background: rgba(59, 130, 246, 0.28);
+      border-color: rgba(59, 130, 246, 0.7);
+    }
+
+    /* Segmented range control */
+    .seg-group {
+      display: inline-flex;
+      align-items: center;
+      background: #0E121A;
+      border: 1px solid var(--border-hair);
+      border-radius: 7px;
+      padding: 2px;
+      gap: 2px;
+    }
+    .seg-btn {
+      padding: 3px 10px;
+      border-radius: 5px;
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--text-sub);
+      background: transparent;
+      border: none;
+      cursor: pointer;
+      transition: all 0.14s ease;
+    }
+    .seg-btn:hover { color: #E2E8F0; }
+    .seg-btn.active {
+      background: #1E2534;
+      color: #F8FAFC;
+      box-shadow: inset 0 0 0 1px rgba(59, 130, 246, 0.35);
+    }
+
+    /* Chart layer toggle pills */
+    .toggle-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 10px;
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: 500;
+      color: #7C8598;
+      background: #141923;
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      cursor: pointer;
+      transition: all 0.14s ease;
+      user-select: none;
+    }
+    .toggle-pill:hover {
+      color: #CBD5E1;
+      border-color: rgba(255, 255, 255, 0.12);
+    }
+    .toggle-pill.active {
+      color: #E2E8F0;
+      background: #1C2332;
+      border-color: rgba(59, 130, 246, 0.42);
+    }
+    .toggle-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: #4B5563;
+      transition: background 0.14s ease;
+    }
+    .toggle-pill.active .toggle-dot {
+      background: #3B82F6;
+    }
+
+    /* Privacy switch */
+    .switch-track {
+      width: 30px;
+      height: 17px;
+      border-radius: 999px;
+      background: #232A3A;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      position: relative;
+      transition: all 0.18s ease;
+    }
+    .switch-track.on {
+      background: rgba(59, 130, 246, 0.32);
+      border-color: rgba(59, 130, 246, 0.6);
+    }
+    .switch-thumb {
+      width: 11px;
+      height: 11px;
+      border-radius: 50%;
+      background: #94A3B8;
+      position: absolute;
+      top: 2px;
+      left: 2px;
+      transition: all 0.18s ease;
+    }
+    .switch-track.on .switch-thumb {
+      transform: translateX(13px);
+      background: #60A5FA;
+    }
+
+    /* Drawer */
+    .drawer-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(5, 7, 11, 0.62);
+      backdrop-filter: blur(2px);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease;
+      z-index: 60;
+    }
+    .drawer-backdrop.open {
+      opacity: 1;
+      pointer-events: auto;
+    }
+    .drawer-panel {
+      position: fixed;
+      top: 0;
+      right: 0;
+      width: 368px;
+      max-width: 92vw;
+      height: 100vh;
+      background: #12161F;
+      border-left: 1px solid rgba(255, 255, 255, 0.09);
+      transform: translateX(100%);
+      transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+      z-index: 70;
+      display: flex;
+      flex-direction: column;
+    }
+    .drawer-panel.open {
+      transform: translateX(0);
+    }
+
+    .field-input {
+      width: 100%;
+      height: 36px;
+      padding: 0 11px;
+      border-radius: 8px;
+      background: #181D29;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      color: #F1F5F9;
+      font-size: 13px;
+      outline: none;
+      transition: border-color 0.15s ease;
+    }
+    .field-input:focus {
+      border-color: rgba(59, 130, 246, 0.65);
+    }
+
+    /* Line clamp */
+    .line-clamp-2 {
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+
+    /* Markdown Prose Renderer (clean dark terminal style, zero horizontal scroll) */
+    .md-prose {
+      font-size: 13px;
+      line-height: 1.65;
+      color: #C7D0DF;
+      word-break: break-word;
+      overflow-wrap: anywhere;
+    }
+    .md-prose h2 {
+      font-size: 15px;
+      font-weight: 600;
+      color: #F1F5F9;
+      margin: 0 0 10px 0;
+      padding-bottom: 8px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+    }
+    .md-prose h3 {
+      font-size: 13px;
+      font-weight: 600;
+      color: #E2E8F0;
+      margin: 14px 0 6px 0;
+      letter-spacing: 0.01em;
+    }
+    .md-prose ul {
+      margin: 0 0 6px 0;
+      padding-left: 16px;
+      list-style-type: disc;
+    }
+    .md-prose li {
+      margin-bottom: 5px;
+      color: #B6C0D2;
+    }
+    .md-prose li::marker {
+      color: #4B5563;
+    }
+    .md-prose strong {
+      color: #F1F5F9;
+      font-weight: 600;
+    }
+    .md-prose code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 12px;
+      color: #CBD5E1;
+      background: #181D29;
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      padding: 1px 5px;
+      border-radius: 4px;
+      font-variant-numeric: tabular-nums;
+    }
+    .md-prose p {
+      margin: 4px 0;
+    }
+
+    /* Subtle thin scrollbar */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.12); border-radius: 3px; }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(255,255,255,0.22); }
+
+    @keyframes spin {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+    .spin { animation: spin 0.9s linear infinite; }
+  </style>
+</head>
+<body>
+
+  <!-- Top Fixed 52px Navigation Bar -->
+  <header class="sticky top-0 z-40 h-[52px] bg-[#0B0E14]/92 backdrop-blur-md border-b border-white/[0.07]">
+    <div class="max-w-[1680px] mx-auto h-full px-5 flex items-center justify-between gap-4">
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="flex items-center gap-2 shrink-0">
+          <span class="inline-flex items-center justify-center px-1.5 py-0.5 rounded bg-[#181D29] border border-white/[0.09] text-[11px] font-semibold tracking-wider text-slate-200 num">159915</span>
+          <span class="text-[14px] font-semibold text-slate-100 tracking-tight truncate">创业板ETF易方达</span>
+        </div>
+        <span class="h-3.5 w-px bg-white/[0.09] hidden sm:inline-block"></span>
+        <div class="hidden sm:flex items-center gap-2 text-[12px] text-[#8A94A6] truncate">
+          <span id="nav-status-dot" class="w-1.5 h-1.5 rounded-full bg-[#089981] shrink-0"></span>
+          <span id="nav-quote-time" class="num">加载中...</span>
+          <span id="nav-source-mode" class="text-[#5B6475] hidden md:inline"></span>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 shrink-0">
+        <button id="btn-refresh" class="btn-ghost" title="拉取最新实时快照与增量K线">
+          <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+          <span>刷新行情</span>
+        </button>
+        <button id="btn-refetch" class="btn-ghost hidden sm:inline-flex" title="重新全量同步近5年前复权K线">
+          <i data-lucide="database" class="w-3.5 h-3.5"></i>
+          <span>重拉5年</span>
+        </button>
+        <button id="btn-privacy" class="btn-ghost" title="隐藏持仓份数与盈亏金额">
+          <span>隐私模式</span>
+          <span id="privacy-switch" class="switch-track"><span class="switch-thumb"></span></span>
+        </button>
+        <button id="btn-settings" class="btn-ghost">
+          <i data-lucide="sliders-horizontal" class="w-3.5 h-3.5"></i>
+          <span class="hidden sm:inline">持仓与风控设置</span>
+          <span class="sm:hidden">设置</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Full-Width Centered Container -->
+  <main class="max-w-[1680px] mx-auto px-5 py-4 space-y-4">
+
+    <!-- Graceful Warning Banner -->
+    <div id="warning-banner" class="hidden px-3.5 py-2 rounded-[10px] bg-[#F59E0B]/10 border border-[#F59E0B]/30 text-[#F59E0B] text-[12px] flex items-center gap-2">
+      <i data-lucide="alert-triangle" class="w-4 h-4 shrink-0"></i>
+      <span id="warning-text"></span>
+    </div>
+
+    <!-- Section 1: Quote Strip + 4 Equal-Height Core Risk Cards -->
+    <section class="space-y-3.5">
+      <!-- Top Market & Verdict Strip -->
+      <div class="card px-5 py-4 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+        <div class="flex flex-wrap items-center gap-x-6 gap-y-2">
+          <div class="flex items-baseline gap-3">
+            <span id="hero-price" class="text-[34px] leading-none font-bold tracking-tight num text-slate-100">--</span>
+            <span id="hero-delta" class="inline-flex items-center px-2 py-0.5 rounded-[6px] text-[13px] font-semibold num badge-muted">--</span>
+          </div>
+          <span class="hidden md:inline-block h-7 w-px bg-white/[0.07]"></span>
+          <div class="flex flex-wrap items-center gap-x-5 gap-y-1 text-[12px] text-[#8A94A6] num">
+            <div>成交额 <span id="hero-amount" class="text-slate-200 font-medium ml-1">--</span></div>
+            <div><span id="hero-vr-note">量比</span> <span id="hero-vr" class="text-slate-200 font-medium ml-1">--</span></div>
+            <div>换手率 <span id="hero-turnover" class="text-slate-200 font-medium ml-1">--</span></div>
+            <div class="hidden xl:block">今开 <span id="hero-open" class="text-slate-300 ml-1">--</span></div>
+            <div class="hidden xl:block">最高 <span id="hero-high" class="text-slate-300 ml-1">--</span></div>
+            <div class="hidden xl:block">最低 <span id="hero-low" class="text-slate-300 ml-1">--</span></div>
+          </div>
+        </div>
+
+        <!-- Right Composite Score Ring + One-line Verdict -->
+        <div class="flex items-center gap-3.5 lg:pl-6 lg:border-l lg:border-white/[0.07]">
+          <div class="relative w-12 h-12 shrink-0">
+            <svg class="w-12 h-12 -rotate-90" viewBox="0 0 44 44">
+              <circle cx="22" cy="22" r="18" fill="none" stroke="rgba(255,255,255,0.07)" stroke-width="3.5"></circle>
+              <circle id="score-ring" cx="22" cy="22" r="18" fill="none" stroke="#F59E0B" stroke-width="3.5"
+                      stroke-linecap="round" stroke-dasharray="113.1" stroke-dashoffset="113.1"
+                      style="transition: stroke-dashoffset 0.45s ease, stroke 0.3s ease;"></circle>
+            </svg>
+            <div id="hero-score-num" class="absolute inset-0 flex items-center justify-center text-[13px] font-bold num text-slate-100">--</div>
+          </div>
+          <div class="min-w-0">
+            <div class="flex items-center gap-2">
+              <span class="text-[11px] uppercase tracking-wider text-[#5B6475]">综合多空评分</span>
+              <span id="hero-action-label" class="text-[13px] font-semibold text-slate-100 truncate">--</span>
+            </div>
+            <p id="hero-action-desc" class="text-[12px] text-[#8A94A6] mt-0.5 truncate max-w-[440px]">--</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- 4 Equal-Height Core Risk Cards -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5">
+        <!-- Card 1: Floating PnL -->
+        <div class="card card-hover px-4 py-3.5 h-[116px] flex flex-col justify-between">
+          <div class="flex items-center justify-between text-[12px] text-[#8A94A6]">
+            <span>当前持仓浮盈亏</span>
+            <span id="kpi-pnl-pct" class="font-semibold num">--</span>
+          </div>
+          <div id="kpi-pnl-val" class="text-[24px] leading-tight font-bold num text-slate-100">--</div>
+          <div class="space-y-1.5">
+            <div id="kpi-pnl-sub" class="text-[12px] text-[#8A94A6] num truncate">--</div>
+            <div class="h-[3px] w-full rounded-full bg-white/[0.06] overflow-hidden">
+              <div id="kpi-pnl-bar" class="h-full rounded-full transition-all duration-300" style="width:0%;background:#3B82F6;"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Card 2: Distance to Target -->
+        <div class="card card-hover px-4 py-3.5 h-[116px] flex flex-col justify-between">
+          <div class="flex items-center justify-between text-[12px] text-[#8A94A6]">
+            <span>距离目标止盈价</span>
+            <span id="kpi-target-tag" class="num text-[#8A94A6]">--</span>
+          </div>
+          <div id="kpi-target-val" class="text-[24px] leading-tight font-bold num text-slate-100">--</div>
+          <div class="space-y-1.5">
+            <div id="kpi-target-sub" class="text-[12px] text-[#8A94A6] num truncate">--</div>
+            <div class="h-[3px] w-full rounded-full bg-white/[0.06] overflow-hidden">
+              <div id="kpi-target-bar" class="h-full rounded-full transition-all duration-300" style="width:0%;background:#F23645;"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Card 3: Stop Loss Buffer -->
+        <div class="card card-hover px-4 py-3.5 h-[116px] flex flex-col justify-between">
+          <div class="flex items-center justify-between text-[12px] text-[#8A94A6]">
+            <span>止损安全垫</span>
+            <span id="kpi-stop-tag" class="num text-[#8A94A6]">--</span>
+          </div>
+          <div id="kpi-stop-val" class="text-[24px] leading-tight font-bold num text-slate-100">--</div>
+          <div class="space-y-1.5">
+            <div id="kpi-stop-sub" class="text-[12px] text-[#8A94A6] num truncate">--</div>
+            <div class="h-[3px] w-full rounded-full bg-white/[0.06] overflow-hidden">
+              <div id="kpi-stop-bar" class="h-full rounded-full transition-all duration-300" style="width:0%;background:#089981;"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Card 4: Historical Percentile -->
+        <div class="card card-hover px-4 py-3.5 h-[116px] flex flex-col justify-between">
+          <div class="flex items-center justify-between text-[12px] text-[#8A94A6]">
+            <span>历史价格分位 (3Y)</span>
+            <span id="kpi-hist-tag" class="text-[11px] px-1.5 py-0.5 rounded bg-white/[0.05] text-[#9CA3AF]">估值位置</span>
+          </div>
+          <div id="kpi-hist-val" class="text-[24px] leading-tight font-bold num text-slate-100">--</div>
+          <div class="space-y-1.5">
+            <div id="kpi-hist-sub" class="text-[12px] text-[#8A94A6] num truncate">--</div>
+            <div class="h-[3px] w-full rounded-full bg-white/[0.06] overflow-hidden">
+              <div id="kpi-hist-bar" class="h-full rounded-full transition-all duration-300" style="width:0%;background:#3B82F6;"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section 2: TradingView Lightweight Charts (Main K-line + Volume + MACD) -->
+    <section class="card overflow-hidden">
+      <!-- Chart Toolbar -->
+      <div class="px-4 py-2.5 border-b border-white/[0.07] flex flex-wrap items-center justify-between gap-2.5 bg-[#10141C]">
+        <div class="flex items-center gap-3">
+          <span class="text-[13px] font-semibold text-slate-200">K线走势</span>
+          <div class="seg-group" id="range-group">
+            <button class="seg-btn" data-range="60">60D</button>
+            <button class="seg-btn active" data-range="120">120D</button>
+            <button class="seg-btn" data-range="250">250D</button>
+            <button class="seg-btn" data-range="ALL">ALL</button>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-1.5" id="layer-toggles">
+          <button class="toggle-pill active" data-layer="ma"><span class="toggle-dot"></span>均线系统</button>
+          <button class="toggle-pill active" data-layer="pos"><span class="toggle-dot"></span>持仓/目标线</button>
+          <button class="toggle-pill" data-layer="sr"><span class="toggle-dot"></span>支撑/压力</button>
+          <button class="toggle-pill" data-layer="signals"><span class="toggle-dot"></span>信号标注</button>
+        </div>
+      </div>
+
+      <!-- Main Candlestick Chart with Top-Left Live HUD -->
+      <div class="relative w-full">
+        <div id="hud-main" class="pointer-events-none absolute top-2 left-3 z-10 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11.5px] num bg-[#0B0E14]/75 backdrop-blur-sm px-2 py-0.5 rounded border border-white/[0.05]"></div>
+        <div id="chart-main" class="w-full h-[370px]"></div>
+      </div>
+
+      <!-- Volume Sub-Chart -->
+      <div class="relative w-full border-t border-white/[0.06]">
+        <div id="hud-vol" class="pointer-events-none absolute top-1.5 left-3 z-10 flex items-center gap-3 text-[11px] num text-[#8A94A6]"></div>
+        <div id="chart-vol" class="w-full h-[108px]"></div>
+      </div>
+
+      <!-- MACD Sub-Chart -->
+      <div class="relative w-full border-t border-white/[0.06]">
+        <div id="hud-macd" class="pointer-events-none absolute top-1.5 left-3 z-10 flex items-center gap-3 text-[11px] num text-[#8A94A6]"></div>
+        <div id="chart-macd" class="w-full h-[122px]"></div>
+      </div>
+    </section>
+
+    <!-- Section 3: Six-Dimension Signal Breakdown (3x2 Equal-Height Grid) -->
+    <section>
+      <div class="flex items-center justify-between mb-2.5 px-0.5">
+        <h2 class="text-[13px] font-semibold text-slate-200 tracking-wide">六维信号拆解</h2>
+        <span class="text-[12px] text-[#5B6475]">确定性指标引擎 · 红看多 / 琥珀中性 / 绿警示</span>
+      </div>
+      <div id="signals-grid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3.5"></div>
+    </section>
+
+    <!-- Section 4: Weight Stocks Resonance & Historical Regime (Balanced Left/Right) -->
+    <section class="grid grid-cols-1 lg:grid-cols-12 gap-3.5 items-stretch">
+      <!-- Left 6: Compact Weight Stocks Table -->
+      <div class="lg:col-span-6 card flex flex-col">
+        <div class="px-4 py-3 border-b border-white/[0.07] flex items-center justify-between">
+          <div class="flex items-center gap-2">
+            <h2 class="text-[13px] font-semibold text-slate-200">核心权重股共振</h2>
+            <span class="text-[11px] text-[#5B6475]">6大样本实时联动</span>
+          </div>
+          <span id="weights-summary-badge" class="text-[11.5px] font-medium px-2 py-0.5 rounded badge-muted num">--</span>
+        </div>
+        <div id="weights-list" class="divide-y divide-white/[0.05] px-4 flex-1 flex flex-col justify-center"></div>
+      </div>
+
+      <!-- Right 6: Historical Regime & Seasonal Stats -->
+      <div class="lg:col-span-6 card flex flex-col">
+        <div class="px-4 py-3 border-b border-white/[0.07] flex items-center justify-between">
+          <div class="flex items-center gap-2">
+            <h2 class="text-[13px] font-semibold text-slate-200">历史分位与形态规律</h2>
+            <span class="text-[11px] text-[#5B6475]">近 5 年前复权日线统计</span>
+          </div>
+          <div id="hist-pct-pills" class="flex items-center gap-1.5 text-[11px] num"></div>
+        </div>
+        <div class="p-4 flex-1 flex flex-col justify-between gap-3">
+          <div class="rounded-[8px] bg-[#181D29] border border-white/[0.06] px-3.5 py-2.5 flex items-center justify-between gap-3">
+            <div class="min-w-0">
+              <div class="text-[11px] text-[#8A94A6]">当前自动匹配历史形态</div>
+              <div id="hist-regime-name" class="text-[13px] font-semibold text-slate-100 truncate mt-0.5">--</div>
+            </div>
+            <div id="hist-sample-meta" class="text-[11.5px] text-[#8A94A6] num shrink-0 text-right">--</div>
+          </div>
+
+          <div class="overflow-hidden rounded-[8px] border border-white/[0.07]">
+            <table class="w-full text-[12.5px] num">
+              <thead>
+                <tr class="bg-[#161B26] text-[#8A94A6] text-[11.5px] border-b border-white/[0.07]">
+                  <th class="text-left font-medium py-2.5 px-3">观察窗口</th>
+                  <th class="text-right font-medium py-2.5 px-3">同类胜率</th>
+                  <th class="text-right font-medium py-2.5 px-3">同类均涨</th>
+                  <th id="th-seas-win" class="text-right font-medium py-2.5 px-3">近5年同月胜率</th>
+                  <th id="th-seas-ret" class="text-right font-medium py-2.5 px-3">近5年同月均涨</th>
+                </tr>
+              </thead>
+              <tbody id="hist-table-body" class="divide-y divide-white/[0.05]"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section 5: Composite Verdict + Rendered Markdown Daily Brief -->
+    <section class="grid grid-cols-1 lg:grid-cols-12 gap-3.5 items-stretch">
+      <!-- Left 5: Action Tendency + 6-Dim Weighted Breakdown -->
+      <div class="lg:col-span-5 card flex flex-col">
+        <div class="px-4 py-3 border-b border-white/[0.07] flex items-center justify-between">
+          <h2 class="text-[13px] font-semibold text-slate-200">综合研判与权重归因</h2>
+          <span id="verdict-score-pill" class="text-[12px] font-semibold px-2 py-0.5 rounded badge-muted num">--</span>
+        </div>
+        <div class="p-4 flex-1 flex flex-col justify-between gap-3.5">
+          <div class="rounded-[8px] bg-[#181D29] border border-white/[0.06] px-3.5 py-3">
+            <div id="verdict-title" class="text-[15px] font-semibold text-slate-100">--</div>
+            <p id="verdict-desc" class="text-[12.5px] text-[#9CA3AF] leading-relaxed mt-1">--</p>
+          </div>
+
+          <div class="overflow-hidden rounded-[8px] border border-white/[0.07]">
+            <table class="w-full text-[12px] num">
+              <thead>
+                <tr class="bg-[#161B26] text-[#8A94A6] text-[11px] border-b border-white/[0.07]">
+                  <th class="text-left font-medium py-2 px-3">分析维度</th>
+                  <th class="text-center font-medium py-2 px-2">状态</th>
+                  <th class="text-right font-medium py-2 px-2">权重</th>
+                  <th class="text-right font-medium py-2 px-2">得分</th>
+                  <th class="text-right font-medium py-2 px-3">加权贡献</th>
+                </tr>
+              </thead>
+              <tbody id="contrib-table-body" class="divide-y divide-white/[0.05]"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right 7: Rich Rendered Markdown Daily Brief -->
+      <div class="lg:col-span-7 card flex flex-col">
+        <div class="px-4 py-2.5 border-b border-white/[0.07] flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <h2 class="text-[13px] font-semibold text-slate-200">每日复盘简报</h2>
+            <span class="text-[11px] text-[#5B6475]">结构化留档摘要</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <button id="btn-copy-md" class="btn-ghost !h-[28px]">
+              <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+              <span>复制 Markdown</span>
+            </button>
+            <button id="btn-download-md" class="btn-ghost !h-[28px]">
+              <i data-lucide="download" class="w-3.5 h-3.5"></i>
+              <span>下载 .md</span>
+            </button>
+          </div>
+        </div>
+        <div id="brief-rendered" class="p-4 md-prose flex-1"></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Right Slide-Out Drawer: Position & Risk Settings + Cache Info -->
+  <div id="drawer-backdrop" class="drawer-backdrop"></div>
+  <aside id="drawer-panel" class="drawer-panel">
+    <div class="h-[52px] px-5 border-b border-white/[0.07] flex items-center justify-between shrink-0">
+      <span class="text-[14px] font-semibold text-slate-100">持仓与风控设置</span>
+      <button id="btn-close-drawer" class="w-7 h-7 rounded-md flex items-center justify-center text-[#8A94A6] hover:text-slate-100 hover:bg-white/[0.06] cursor-pointer">
+        <i data-lucide="x" class="w-4 h-4"></i>
+      </button>
+    </div>
+
+    <div class="p-5 flex-1 overflow-y-auto flex flex-col justify-between gap-6">
+      <form id="config-form" class="space-y-4">
+        <div>
+          <label class="block text-[12px] text-[#8A94A6] mb-1.5">持仓成本价（元）</label>
+          <input id="inp-cost" type="number" step="0.0001" min="0" max="100" required class="field-input num" />
+        </div>
+        <div>
+          <label class="block text-[12px] text-[#8A94A6] mb-1.5">持仓数量（份）</label>
+          <input id="inp-shares" type="number" step="100" min="0" max="100000000" required class="field-input num" />
+        </div>
+        <div>
+          <label class="block text-[12px] text-[#8A94A6] mb-1.5">止盈目标价（元，0 表示未设）</label>
+          <input id="inp-target" type="number" step="0.001" min="0" max="100" required class="field-input num" />
+        </div>
+        <div>
+          <label class="block text-[12px] text-[#8A94A6] mb-1.5">防守止损价（元，0 表示不设硬止损）</label>
+          <input id="inp-stop" type="number" step="0.001" min="0" max="100" required class="field-input num" />
+        </div>
+
+        <button id="btn-save-config" type="submit" class="btn-primary-subtle w-full mt-2">
+          <i data-lucide="save" class="w-4 h-4"></i>
+          <span>保存至 config.json</span>
+        </button>
+        <p class="text-[11.5px] text-[#5B6475] leading-relaxed">
+          保存后立即持久化写入本地 <code class="text-[#8A94A6]">config.json</code> 并实时重算浮盈亏、止盈/止损距离与 K 线参考价线。
+        </p>
+      </form>
+
+      <!-- Bottom SQLite Local Cache Status -->
+      <div class="rounded-[10px] bg-[#181D29] border border-white/[0.06] p-3.5 space-y-2 text-[12px]">
+        <div class="flex items-center justify-between">
+          <span class="font-medium text-slate-200 flex items-center gap-1.5">
+            <i data-lucide="hard-drive" class="w-3.5 h-3.5 text-[#3B82F6]"></i>
+            SQLite 本地缓存状态
+          </span>
+          <span id="cache-db-name" class="text-[11px] text-[#8A94A6] num">--</span>
+        </div>
+        <div class="space-y-1.5 pt-1 border-t border-white/[0.06] text-[11.5px] num">
+          <div class="flex justify-between"><span class="text-[#8A94A6]">历史 K 线条数</span><span id="cache-count" class="text-slate-200">--</span></div>
+          <div class="flex justify-between"><span class="text-[#8A94A6]">K 线起止区间</span><span id="cache-range" class="text-slate-200">--</span></div>
+          <div class="flex justify-between"><span class="text-[#8A94A6]">当前数据模式</span><span id="cache-mode" class="text-slate-300 truncate max-w-[180px]">--</span></div>
+          <div class="flex justify-between"><span class="text-[#8A94A6]">最近行情同步</span><span id="cache-quote-sync" class="text-slate-300">--</span></div>
+          <div class="flex justify-between"><span class="text-[#8A94A6]">配置更新时间</span><span id="cache-cfg-time" class="text-slate-300">--</span></div>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="fixed bottom-5 right-5 z-80 pointer-events-none opacity-0 translate-y-2 transition-all duration-200 px-3.5 py-2 rounded-[8px] bg-[#181D29] border border-white/[0.12] text-[12.5px] text-slate-100 shadow-2xl flex items-center gap-2">
+    <span id="toast-dot" class="w-2 h-2 rounded-full bg-[#3B82F6]"></span>
+    <span id="toast-msg"></span>
+  </div>
+
+<script>
+(() => {
+  // -------------------------------------------------------------------------
+  // State
+  // -------------------------------------------------------------------------
+  const state = {
+    data: null,
+    privacy: localStorage.getItem('etf159915_privacy') === '1',
+    range: '120',
+    layers: {
+      ma: true,
+      pos: true,
+      sr: false,
+      signals: false,
+    },
+    chartsReady: false,
+    isSyncingRange: false,
+    klineByTime: new Map(),
+  };
+
+  let mainChart, volChart, macdChart;
+  let candleSeries, ma5Series, ma10Series, ma20Series, ma60Series;
+  let volSeries, volMa5Series;
+  let macdHistSeries, difSeries, deaSeries;
+  let activePriceLines = [];
+
+  // -------------------------------------------------------------------------
+  // Helpers
+  // -------------------------------------------------------------------------
+  const $ = (id) => document.getElementById(id);
+
+  function fmtSigned(v, digits = 2, suffix = '') {
+    if (v === null || v === undefined || Number.isNaN(Number(v))) return '--';
+    const n = Number(v);
+    return `${n > 0 ? '+' : ''}${n.toFixed(digits)}${suffix}`;
+  }
+
+  function fmtNum(v, digits = 3, suffix = '') {
+    if (v === null || v === undefined || Number.isNaN(Number(v))) return '--';
+    return `${Number(v).toFixed(digits)}${suffix}`;
+  }
+
+  function colorClass(v) {
+    const n = Number(v);
+    if (n > 0) return 'c-up';
+    if (n < 0) return 'c-dn';
+    return 'text-slate-300';
+  }
+
+  function scoreHex(score) {
+    if (score >= 65) return '#F23645';
+    if (score >= 40) return '#F59E0B';
+    return '#089981';
+  }
+
+  function statusMeta(st) {
+    if (st === 'bull') return { text: '看多', cls: 'badge-up', hex: '#F23645' };
+    if (st === 'bear') return { text: '警示', cls: 'badge-dn', hex: '#089981' };
+    return { text: '中性', cls: 'badge-mid', hex: '#F59E0B' };
+  }
+
+  function escHtml(s) {
+    return String(s ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  let toastTimer = null;
+  function showToast(msg, color = '#3B82F6') {
+    const el = $('toast');
+    $('toast-msg').textContent = msg;
+    $('toast-dot').style.background = color;
+    el.classList.remove('opacity-0', 'translate-y-2');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => {
+      el.classList.add('opacity-0', 'translate-y-2');
+    }, 2400);
+  }
+
+  function getBriefMarkdown() {
+    if (!state.data || !state.data.brief_md) return '';
+    if (!state.privacy) return state.data.brief_md;
+    return state.data.brief_md
+      .split('\n')
+      .filter((ln) => !ln.startsWith('- **持仓盈亏**'))
+      .join('\n');
+  }
+
+  // -------------------------------------------------------------------------
+  // Render Sections
+  // -------------------------------------------------------------------------
+  function renderHeaderAndKpis() {
+    const d = state.data;
+    if (!d || d.empty) return;
+    const h = d.header;
+    const pos = d.position;
+    const comp = d.composite;
+    const hist = d.history || {};
+
+    // Top Navbar
+    $('nav-quote-time').textContent = h.quote_time || '-';
+    $('nav-source-mode').textContent = `· ${h.source_mode || ''}`;
+    $('nav-status-dot').style.background = (d.warnings && d.warnings.length) ? '#F59E0B' : '#089981';
+
+    // Warning banner
+    if (d.warnings && d.warnings.length > 0) {
+      $('warning-text').textContent = d.warnings.join(' ｜ ');
+      $('warning-banner').classList.remove('hidden');
+    } else {
+      $('warning-banner').classList.add('hidden');
+    }
+
+    // Hero Strip
+    const priceEl = $('hero-price');
+    priceEl.textContent = fmtNum(h.price, 3);
+    priceEl.className = `text-[34px] leading-none font-bold tracking-tight num ${h.pct_chg > 0 ? 'c-up' : (h.pct_chg < 0 ? 'c-dn' : 'text-slate-100')}`;
+
+    const deltaEl = $('hero-delta');
+    deltaEl.textContent = `${fmtSigned(h.chg, 3)} (${fmtSigned(h.pct_chg, 2, '%')})`;
+    deltaEl.className = `inline-flex items-center px-2 py-0.5 rounded-[6px] text-[13px] font-semibold num ${h.pct_chg > 0 ? 'badge-up' : (h.pct_chg < 0 ? 'badge-dn' : 'badge-muted')}`;
+
+    $('hero-amount').textContent = `${fmtNum(h.amount_yi, 2)} 亿`;
+    $('hero-vr-note').textContent = h.vol_ratio_note || '量比';
+    $('hero-vr').textContent = `${fmtNum(h.effective_vol_ratio, 2)}x`;
+    $('hero-turnover').textContent = `${fmtNum(h.turnover, 2)}%`;
+    $('hero-open').textContent = fmtNum(h.open, 3);
+    $('hero-high').textContent = fmtNum(h.high, 3);
+    $('hero-low').textContent = fmtNum(h.low, 3);
+
+    // Composite Ring
+    const sc = Number(comp.score || 0);
+    const ringHex = scoreHex(sc);
+    const circ = 2 * Math.PI * 18; // ~113.097
+    const ring = $('score-ring');
+    ring.style.stroke = ringHex;
+    ring.style.strokeDashoffset = String(circ * (1 - Math.max(0, Math.min(100, sc)) / 100));
+    $('hero-score-num').textContent = sc.toFixed(0);
+    $('hero-score-num').style.color = ringHex;
+    $('hero-action-label').textContent = comp.action_label || '--';
+    $('hero-action-label').style.color = ringHex;
+    $('hero-action-desc').textContent = comp.action_desc || '--';
+
+    // Card 1: Floating PnL
+    const pnlPct = Number(pos.pnl_pct || 0);
+    const pnlCls = colorClass(pnlPct);
+    $('kpi-pnl-pct').textContent = fmtSigned(pnlPct, 2, '%');
+    $('kpi-pnl-pct').className = `font-semibold num ${pnlCls}`;
+    if (state.privacy) {
+      $('kpi-pnl-val').textContent = '****';
+      $('kpi-pnl-val').className = `text-[24px] leading-tight font-bold num text-slate-300`;
+      $('kpi-pnl-sub').textContent = `**** 份 · 成本 ${fmtNum(pos.cost_price, 4)} · 保本 ${fmtNum(pos.breakeven, 3)}`;
+    } else {
+      $('kpi-pnl-val').textContent = `${fmtSigned(pos.pnl_yuan, 2)} 元`;
+      $('kpi-pnl-val').className = `text-[24px] leading-tight font-bold num ${pnlCls}`;
+      $('kpi-pnl-sub').textContent = `${pos.shares} 份 · 成本 ${fmtNum(pos.cost_price, 4)} · 保本 ${fmtNum(pos.breakeven, 3)}`;
+    }
+    const pnlBarW = Math.min(100, Math.max(8, 50 + pnlPct * 2.5));
+    $('kpi-pnl-bar').style.width = `${pnlBarW}%`;
+    $('kpi-pnl-bar').style.background = pnlPct >= 0 ? '#F23645' : '#089981';
+
+    // Card 2: Distance to Target
+    if (pos.dist_target_pct !== null && pos.dist_target_pct !== undefined) {
+      const tp = Number(pos.dist_target_pct);
+      const prog = pos.target_price > 0 ? Math.min(100, Math.max(0, (h.price / pos.target_price) * 100)) : 0;
+      $('kpi-target-tag').textContent = `目标 ${fmtNum(pos.target_price, 3)}`;
+      $('kpi-target-val').textContent = tp > 0 ? `差 +${tp.toFixed(2)}%` : `已超 ${Math.abs(tp).toFixed(2)}%`;
+      $('kpi-target-val').className = `text-[24px] leading-tight font-bold num ${tp > 0 ? 'c-mid' : 'c-up'}`;
+      $('kpi-target-sub').textContent = state.privacy
+        ? `目标达成度 ${prog.toFixed(1)}% · 市值 ****`
+        : `目标达成度 ${prog.toFixed(1)}% · 现市值 ${Number(pos.market_value || 0).toFixed(0)} 元`;
+      $('kpi-target-bar').style.width = `${prog}%`;
+      $('kpi-target-bar').style.background = tp > 0 ? '#F59E0B' : '#F23645';
+    } else {
+      $('kpi-target-tag').textContent = '未设置';
+      $('kpi-target-val').textContent = '未设置';
+      $('kpi-target-val').className = 'text-[24px] leading-tight font-bold num text-[#5B6475]';
+      $('kpi-target-sub').textContent = '点击右上角设置止盈目标价';
+      $('kpi-target-bar').style.width = '0%';
+    }
+
+    // Card 3: Stop Loss Buffer
+    if (pos.dist_stop_pct !== null && pos.dist_stop_pct !== undefined) {
+      const sp = Number(pos.dist_stop_pct);
+      const bufW = Math.min(100, Math.max(4, ((sp + 5) / 15) * 100));
+      $('kpi-stop-tag').textContent = `止损 ${fmtNum(pos.stop_loss_price, 3)}`;
+      $('kpi-stop-val').textContent = sp >= 0 ? `+${sp.toFixed(2)}%` : `跌破 ${sp.toFixed(2)}%`;
+      $('kpi-stop-val').className = `text-[24px] leading-tight font-bold num ${sp >= 3 ? 'c-accent' : (sp >= 0 ? 'c-mid' : 'c-dn')}`;
+      $('kpi-stop-sub').textContent = state.privacy
+        ? `防守线 ${fmtNum(pos.stop_loss_price, 3)} · 缓冲金额 ****`
+        : `防守线 ${fmtNum(pos.stop_loss_price, 3)} · 缓冲 ${fmtSigned(pos.dist_stop_yuan, 1)} 元`;
+      $('kpi-stop-bar').style.width = `${bufW}%`;
+      $('kpi-stop-bar').style.background = sp >= 3 ? '#3B82F6' : (sp >= 0 ? '#F59E0B' : '#089981');
+    } else {
+      $('kpi-stop-tag').textContent = '防守关闭';
+      $('kpi-stop-val').textContent = '未设止损';
+      $('kpi-stop-val').className = 'text-[24px] leading-tight font-bold num text-[#5B6475]';
+      $('kpi-stop-sub').textContent = '当前止损价设为 0（不触发硬止损）';
+      $('kpi-stop-bar').style.width = '0%';
+    }
+
+    // Card 4: Historical Percentile
+    const p3y = Number(hist.p3y ?? 50);
+    const p1y = Number(hist.p1y ?? 50);
+    const p5y = Number(hist.p5y ?? 50);
+    $('kpi-hist-val').textContent = `${p3y.toFixed(1)}%`;
+    $('kpi-hist-val').className = `text-[24px] leading-tight font-bold num ${p3y <= 25 ? 'c-up' : (p3y >= 75 ? 'c-dn' : 'text-slate-100')}`;
+    $('kpi-hist-tag').textContent = p3y <= 25 ? '低位安全区' : (p3y >= 75 ? '高位警戒区' : '中枢区间');
+    $('kpi-hist-sub').textContent = `近1年 ${p1y.toFixed(1)}% · 近5年 ${p5y.toFixed(1)}%（越低越安全）`;
+    $('kpi-hist-bar').style.width = `${Math.min(100, Math.max(4, p3y))}%`;
+    $('kpi-hist-bar').style.background = p3y <= 25 ? '#F23645' : (p3y >= 75 ? '#089981' : '#3B82F6');
+  }
+
+  function renderSignalsGrid() {
+    const signals = state.data?.signals || [];
+    const html = signals.map((s) => {
+      const m = statusMeta(s.status);
+      const title = s.title.includes('. ') ? s.title.split('. ').slice(1).join('. ') : s.title;
+      const sc = Number(s.score || 0);
+      return `
+        <div class="card card-hover p-4 min-h-[164px] flex flex-col justify-between">
+          <div>
+            <div class="flex items-center justify-between gap-2 mb-2">
+              <span class="text-[12px] font-medium text-[#8A94A6]">${escHtml(title)}</span>
+              <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-[6px] text-[11px] font-semibold num ${m.cls}">
+                <span class="w-1.5 h-1.5 rounded-full" style="background:${m.hex};"></span>
+                ${m.text} · ${sc.toFixed(0)}
+              </span>
+            </div>
+            <div class="text-[15px] font-semibold text-slate-100 truncate mb-1">${escHtml(s.label)}</div>
+            <div class="text-[11.5px] text-[#7D8799] num truncate mb-2">${escHtml(s.metrics)}</div>
+            <p class="text-[12.5px] text-[#9CA3AF] leading-[1.5] line-clamp-2">${escHtml(s.reason)}</p>
+          </div>
+          <div class="h-[3px] w-full rounded-full bg-white/[0.06] overflow-hidden mt-3">
+            <div class="h-full rounded-full transition-all duration-300" style="width:${Math.max(4, Math.min(100, sc))}%;background:${m.hex};"></div>
+          </div>
+        </div>
+      `;
+    }).join('');
+    $('signals-grid').innerHTML = html;
+  }
+
+  function renderWeightsAndHistory() {
+    const weights = state.data?.weights || [];
+    const upCnt = weights.filter((w) => w.pct_chg > 0).length;
+    const dnCnt = weights.filter((w) => w.pct_chg < 0).length;
+    const avgPct = weights.length ? weights.reduce((a, b) => a + Number(b.pct_chg || 0), 0) / weights.length : 0;
+
+    const sumBadge = $('weights-summary-badge');
+    sumBadge.textContent = `${upCnt}涨 ${dnCnt}跌 · 均 ${fmtSigned(avgPct, 2, '%')}`;
+    sumBadge.className = `text-[11.5px] font-medium px-2 py-0.5 rounded num ${avgPct > 0 ? 'badge-up' : (avgPct < 0 ? 'badge-dn' : 'badge-muted')}`;
+
+    const maxAbs = Math.max(3.0, ...weights.map((w) => Math.abs(Number(w.pct_chg || 0))));
+    $('weights-list').innerHTML = weights.map((w) => {
+      const pct = Number(w.pct_chg || 0);
+      const halfW = Math.min(100, (Math.abs(pct) / maxAbs) * 100);
+      const pillCls = pct > 0 ? 'badge-up' : (pct < 0 ? 'badge-dn' : 'badge-muted');
+      const leftBar = pct < 0
+        ? `<div class="h-[5px] rounded-l-full bg-[#089981]" style="width:${halfW.toFixed(1)}%;"></div>`
+        : '';
+      const rightBar = pct > 0
+        ? `<div class="h-[5px] rounded-r-full bg-[#F23645]" style="width:${halfW.toFixed(1)}%;"></div>`
+        : '';
+      return `
+        <div class="h-[44px] grid grid-cols-12 items-center gap-2">
+          <div class="col-span-4 min-w-0 flex items-baseline gap-1.5">
+            <span class="text-[13px] font-medium text-slate-100 truncate">${escHtml(w.name)}</span>
+            <span class="text-[11px] text-[#5B6475] num shrink-0">${escHtml(w.code)}</span>
+          </div>
+          <div class="col-span-3 text-right num leading-tight">
+            <div class="text-[12.5px] font-medium text-slate-200">${fmtNum(w.price, 2)}</div>
+            <div class="text-[10.5px] text-[#5B6475]">${fmtNum(w.amount_yi, 1)}亿</div>
+          </div>
+          <div class="col-span-3 flex items-center">
+            <div class="w-1/2 flex justify-end pr-[1px] bg-white/[0.04] h-[5px] rounded-l-full overflow-hidden">${leftBar}</div>
+            <div class="w-px h-3 bg-white/[0.15] shrink-0"></div>
+            <div class="w-1/2 flex justify-start pl-[1px] bg-white/[0.04] h-[5px] rounded-r-full overflow-hidden">${rightBar}</div>
+          </div>
+          <div class="col-span-2 text-right">
+            <span class="inline-block min-w-[62px] text-center px-1.5 py-0.5 rounded-[5px] text-[12px] font-semibold num ${pillCls}">
+              ${fmtSigned(pct, 2, '%')}
+            </span>
+          </div>
+        </div>
+      `;
+    }).join('');
+
+    // Historical Regime Panel
+    const hist = state.data?.history || {};
+    $('hist-pct-pills').innerHTML = [
+      ['1Y', hist.p1y],
+      ['3Y', hist.p3y],
+      ['5Y', hist.p5y],
+    ].map(([k, v]) => `
+      <span class="px-2 py-0.5 rounded bg-[#181D29] border border-white/[0.06] text-[#9CA3AF]">
+        ${k} <strong class="text-slate-200">${fmtNum(v, 0)}%</strong>
+      </span>
+    `).join('');
+
+    $('hist-regime-name').textContent = hist.regime_name || '-';
+    $('hist-sample-meta').textContent = `同类 n=${hist.regime_samples ?? 0} ｜ ${hist.cur_month ?? '-'}月 n=${hist.seasonal_samples ?? 0}`;
+    $('th-seas-win').textContent = `近5年${hist.cur_month ?? ''}月胜率`;
+    $('th-seas-ret').textContent = `近5年${hist.cur_month ?? ''}月均涨`;
+
+    const rSt = hist.regime_stats || {};
+    const mSt = hist.seasonal_stats || {};
+    $('hist-table-body').innerHTML = ['5', '10', '20'].map((h) => {
+      const r = rSt[h] || { win_rate: 0, avg_ret: 0 };
+      const m = mSt[h] || { win_rate: 0, avg_ret: 0 };
+      return `
+        <tr class="hover:bg-white/[0.02]">
+          <td class="py-2.5 px-3 text-slate-200 font-medium">后 ${h} 个交易日</td>
+          <td class="py-2.5 px-3 text-right ${r.win_rate >= 55 ? 'c-up' : (r.win_rate <= 45 ? 'c-dn' : 'text-slate-200')}">${fmtNum(r.win_rate, 1)}%</td>
+          <td class="py-2.5 px-3 text-right ${colorClass(r.avg_ret)}">${fmtSigned(r.avg_ret, 2, '%')}</td>
+          <td class="py-2.5 px-3 text-right ${m.win_rate >= 55 ? 'c-up' : (m.win_rate <= 45 ? 'c-dn' : 'text-slate-200')}">${fmtNum(m.win_rate, 1)}%</td>
+          <td class="py-2.5 px-3 text-right ${colorClass(m.avg_ret)}">${fmtSigned(m.avg_ret, 2, '%')}</td>
+        </tr>
+      `;
+    }).join('');
+  }
+
+  function renderVerdictAndBrief() {
+    const comp = state.data?.composite || {};
+    const signals = state.data?.signals || [];
+    const sc = Number(comp.score || 0);
+    const hex = scoreHex(sc);
+
+    const pill = $('verdict-score-pill');
+    pill.textContent = `${sc.toFixed(1)} / 100`;
+    pill.style.color = hex;
+    pill.style.background = sc >= 65 ? 'rgba(242,54,69,0.13)' : (sc >= 40 ? 'rgba(245,158,11,0.13)' : 'rgba(8,153,129,0.14)');
+
+    $('verdict-title').textContent = comp.action_label || '--';
+    $('verdict-title').style.color = hex;
+    $('verdict-desc').textContent = comp.action_desc || '--';
+
+    let totalContrib = 0;
+    const rows = signals.map((s) => {
+      const m = statusMeta(s.status);
+      const title = s.title.includes('. ') ? s.title.split('. ').slice(1).join('. ') : s.title;
+      const contrib = Number(s.score) * Number(s.weight);
+      totalContrib += contrib;
+      return `
+        <tr class="hover:bg-white/[0.02]">
+          <td class="py-2 px-3 text-slate-200">${escHtml(title)}</td>
+          <td class="py-2 px-2 text-center"><span class="px-1.5 py-0.5 rounded text-[11px] font-medium ${m.cls}">${m.text}</span></td>
+          <td class="py-2 px-2 text-right text-[#8A94A6]">${Math.round(s.weight * 100)}%</td>
+          <td class="py-2 px-2 text-right text-slate-200">${Number(s.score).toFixed(0)}</td>
+          <td class="py-2 px-3 text-right font-medium text-slate-100">${contrib.toFixed(1)}</td>
+        </tr>
+      `;
+    }).join('');
+
+    $('contrib-table-body').innerHTML = rows + `
+      <tr class="bg-[#161B26]/80 font-semibold">
+        <td class="py-2 px-3 text-slate-100" colspan="2">加权总分</td>
+        <td class="py-2 px-2 text-right text-[#8A94A6]">100%</td>
+        <td class="py-2 px-2 text-right text-[#5B6475]">-</td>
+        <td class="py-2 px-3 text-right" style="color:${hex};">${totalContrib.toFixed(1)}</td>
+      </tr>
+    `;
+
+    // Render Markdown Brief cleanly via marked.js
+    const md = getBriefMarkdown();
+    if (window.marked && typeof window.marked.parse === 'function') {
+      $('brief-rendered').innerHTML = window.marked.parse(md, { breaks: true, gfm: true });
+    } else {
+      $('brief-rendered').textContent = md;
+    }
+  }
+
+  function renderDrawerFields() {
+    const cfg = state.data?.config || {};
+    const c = state.data?.cache_info || {};
+    $('inp-cost').value = Number(cfg.cost_price ?? 0).toFixed(4);
+    $('inp-shares').value = parseInt(cfg.shares ?? 0, 10);
+    $('inp-target').value = Number(cfg.target_price ?? 0).toFixed(3);
+    $('inp-stop').value = Number(cfg.stop_loss_price ?? 0).toFixed(3);
+
+    $('cache-db-name').textContent = c.db_name || '-';
+    $('cache-count').textContent = `${c.kline_count ?? 0} 根`;
+    $('cache-range').textContent = `${c.date_start || '-'} ~ ${c.date_end || '-'}`;
+    $('cache-mode').textContent = c.source_mode || '-';
+    $('cache-quote-sync').textContent = c.last_quote_sync || '-';
+    $('cache-cfg-time').textContent = c.config_updated_at || '-';
+  }
+
+  // -------------------------------------------------------------------------
+  // TradingView Lightweight Charts (Synced Main + Volume + MACD)
+  // -------------------------------------------------------------------------
+  function commonChartOpts(el, showTimeAxis) {
+    return {
+      width: el.clientWidth,
+      height: el.clientHeight,
+      layout: {
+        background: { type: 'solid', color: 'transparent' },
+        textColor: '#7C8598',
+        fontSize: 11,
+        fontFamily: '-apple-system, BlinkMacSystemFont, "Inter", "SF Pro Text", sans-serif',
+      },
+      grid: {
+        vertLines: { color: 'rgba(255, 255, 255, 0.035)' },
+        horzLines: { color: 'rgba(255, 255, 255, 0.04)' },
+      },
+      crosshair: {
+        mode: LightweightCharts.CrosshairMode.Normal,
+        vertLine: { color: 'rgba(148, 163, 184, 0.35)', width: 1, style: 2, labelBackgroundColor: '#1E2534' },
+        horzLine: { color: 'rgba(148, 163, 184, 0.35)', width: 1, style: 2, labelBackgroundColor: '#1E2534' },
+      },
+      rightPriceScale: {
+        borderColor: 'rgba(255, 255, 255, 0.07)',
+        scaleMargins: { top: 0.1, bottom: 0.08 },
+        minimumWidth: 68,
+      },
+      timeScale: {
+        borderColor: 'rgba(255, 255, 255, 0.07)',
+        visible: showTimeAxis,
+        rightOffset: 6,
+        barSpacing: 8,
+        minBarSpacing: 1.5,
+      },
+      handleScroll: { mouseWheel: true, pressedMouseMove: true },
+      handleScale: { mouseWheel: true, pinch: true, axisPressedMouseMove: true },
+    };
+  }
+
+  function initChartsOnce() {
+    if (state.chartsReady || !window.LightweightCharts) return;
+    const elMain = $('chart-main');
+    const elVol = $('chart-vol');
+    const elMacd = $('chart-macd');
+
+    mainChart = LightweightCharts.createChart(elMain, commonChartOpts(elMain, false));
+    volChart = LightweightCharts.createChart(elVol, commonChartOpts(elVol, false));
+    macdChart = LightweightCharts.createChart(elMacd, commonChartOpts(elMacd, true));
+
+    candleSeries = mainChart.addCandlestickSeries({
+      upColor: '#F23645',
+      downColor: '#089981',
+      borderUpColor: '#F23645',
+      borderDownColor: '#089981',
+      wickUpColor: '#F23645',
+      wickDownColor: '#089981',
+      priceFormat: { type: 'price', precision: 3, minMove: 0.001 },
+    });
+
+    const maOpts = (color) => ({
+      color,
+      lineWidth: 1.25,
+      priceLineVisible: false,
+      lastValueVisible: false,
+      crosshairMarkerVisible: false,
+    });
+    ma5Series = mainChart.addLineSeries(maOpts('#E2E8F0'));
+    ma10Series = mainChart.addLineSeries(maOpts('#38BDF8'));
+    ma20Series = mainChart.addLineSeries(maOpts('#C084FC'));
+    ma60Series = mainChart.addLineSeries(maOpts('#F59E0B'));
+
+    volSeries = volChart.addHistogramSeries({
+      priceFormat: { type: 'volume' },
+      priceLineVisible: false,
+      lastValueVisible: false,
+    });
+    volMa5Series = volChart.addLineSeries({
+      color: '#F59E0B',
+      lineWidth: 1.1,
+      priceLineVisible: false,
+      lastValueVisible: false,
+      crosshairMarkerVisible: false,
+    });
+
+    macdHistSeries = macdChart.addHistogramSeries({
+      priceFormat: { type: 'price', precision: 4, minMove: 0.0001 },
+      priceLineVisible: false,
+      lastValueVisible: false,
+    });
+    difSeries = macdChart.addLineSeries({
+      color: '#E2E8F0',
+      lineWidth: 1.2,
+      priceLineVisible: false,
+      lastValueVisible: false,
+      crosshairMarkerVisible: false,
+    });
+    deaSeries = macdChart.addLineSeries({
+      color: '#F59E0B',
+      lineWidth: 1.2,
+      priceLineVisible: false,
+      lastValueVisible: false,
+      crosshairMarkerVisible: false,
+    });
+
+    // Bidirectional TimeScale Sync across all 3 charts
+    const allCharts = [mainChart, volChart, macdChart];
+    allCharts.forEach((src) => {
+      src.timeScale().subscribeVisibleLogicalRangeChange((range) => {
+        if (!range || state.isSyncingRange) return;
+        state.isSyncingRange = true;
+        allCharts.forEach((dst) => {
+          if (dst !== src) dst.timeScale().setVisibleLogicalRange(range);
+        });
+        state.isSyncingRange = false;
+      });
+    });
+
+    // Crosshair HUD Sync
+    const chartSeriesPairs = [
+      [mainChart, candleSeries],
+      [volChart, volSeries],
+      [macdChart, difSeries],
+    ];
+    chartSeriesPairs.forEach(([srcChart]) => {
+      srcChart.subscribeCrosshairMove((param) => {
+        if (!param || !param.time) {
+          updateHudByBar(getLatestBar());
+          chartSeriesPairs.forEach(([c]) => {
+            if (c !== srcChart && c.clearCrosshairPosition) c.clearCrosshairPosition();
+          });
+          return;
+        }
+        const t = String(param.time);
+        const bar = state.klineByTime.get(t);
+        if (bar) {
+          updateHudByBar(bar);
+          chartSeriesPairs.forEach(([dstChart, dstSeries]) => {
+            if (dstChart !== srcChart && dstChart.setCrosshairPosition) {
+              const yVal = dstSeries === candleSeries ? bar.close : (dstSeries === volSeries ? bar.volume : bar.dif);
+              if (yVal !== null && yVal !== undefined) {
+                try { dstChart.setCrosshairPosition(yVal, param.time, dstSeries); } catch (_) {}
+              }
+            }
+          });
+        }
+      });
+    });
+
+    // Responsive width resize
+    const ro = new ResizeObserver(() => {
+      if (elMain.clientWidth > 0) {
+        mainChart.applyOptions({ width: elMain.clientWidth });
+        volChart.applyOptions({ width: elVol.clientWidth });
+        macdChart.applyOptions({ width: elMacd.clientWidth });
+      }
+    });
+    ro.observe(elMain);
+
+    state.chartsReady = true;
+  }
+
+  function getLatestBar() {
+    const kl = state.data?.kline || [];
+    return kl.length ? kl[kl.length - 1] : null;
+  }
+
+  function updateHudByBar(bar) {
+    if (!bar) return;
+    const pctCls = bar.pct_chg > 0 ? 'c-up' : (bar.pct_chg < 0 ? 'c-dn' : 'text-slate-300');
+    const maHtml = state.layers.ma
+      ? `<span class="text-[#E2E8F0]">MA5 ${fmtNum(bar.ma5, 3)}</span>
+         <span class="text-[#38BDF8]">MA10 ${fmtNum(bar.ma10, 3)}</span>
+         <span class="text-[#C084FC]">MA20 ${fmtNum(bar.ma20, 3)}</span>
+         <span class="text-[#F59E0B]">MA60 ${fmtNum(bar.ma60, 3)}</span>`
+      : '';
+    $('hud-main').innerHTML = `
+      <span class="text-[#8A94A6]">${escHtml(bar.time)}</span>
+      <span class="text-[#8A94A6]">开 <b class="text-slate-200 font-medium">${fmtNum(bar.open, 3)}</b></span>
+      <span class="text-[#8A94A6]">高 <b class="text-slate-200 font-medium">${fmtNum(bar.high, 3)}</b></span>
+      <span class="text-[#8A94A6]">低 <b class="text-slate-200 font-medium">${fmtNum(bar.low, 3)}</b></span>
+      <span class="text-[#8A94A6]">收 <b class="${pctCls} font-semibold">${fmtNum(bar.close, 3)} (${fmtSigned(bar.pct_chg, 2, '%')})</b></span>
+      ${maHtml}
+    `;
+
+    $('hud-vol').innerHTML = `
+      <span>成交量 <b class="text-slate-200 font-medium">${fmtNum(bar.volume, 1)} 万手</b></span>
+      <span class="text-[#F59E0B]">MA5 ${fmtNum(bar.vol_ma5, 1)}</span>
+    `;
+
+    const hCls = bar.hist >= 0 ? 'c-up' : 'c-dn';
+    $('hud-macd').innerHTML = `
+      <span class="text-[#5B6475]">MACD(12,26,9)</span>
+      <span class="text-[#E2E8F0]">DIF ${fmtNum(bar.dif, 4)}</span>
+      <span class="text-[#F59E0B]">DEA ${fmtNum(bar.dea, 4)}</span>
+      <span class="${hCls}">HIST ${fmtSigned(bar.hist, 4)}</span>
+    `;
+  }
+
+  function applyChartLayers() {
+    if (!state.chartsReady || !state.data) return;
+
+    // 1. Moving averages visibility
+    const showMa = state.layers.ma;
+    [ma5Series, ma10Series, ma20Series, ma60Series].forEach((s) => s.applyOptions({ visible: showMa }));
+
+    // 2. Price lines (strictly docked on right Y-axis, zero overlap in plot)
+    activePriceLines.forEach((pl) => {
+      try { candleSeries.removePriceLine(pl); } catch (_) {}
+    });
+    activePriceLines = [];
+
+    const cfg = state.data.config || {};
+    const sr = state.data.sr || {};
+    const addLine = (price, title, color, lineStyle = 2) => {
+      if (!price || Number(price) <= 0) return;
+      const pl = candleSeries.createPriceLine({
+        price: Number(price),
+        color,
+        lineWidth: 1,
+        lineStyle,
+        axisLabelVisible: true,
+        title,
+      });
+      activePriceLines.push(pl);
+    };
+
+    if (state.layers.pos && !state.privacy) {
+      addLine(cfg.cost_price, '成本', '#F59E0B', 2);
+      addLine(cfg.target_price, '止盈', '#F23645', 2);
+      addLine(cfg.stop_loss_price, '止损', '#089981', 2);
+    }
+
+    if (state.layers.sr) {
+      addLine(sr.support, '支撑', 'rgba(8, 153, 129, 0.75)', 3);
+      addLine(sr.resistance, '压力', 'rgba(245, 158, 11, 0.75)', 3);
+    }
+
+    // 3. Signal markers
+    if (state.layers.signals) {
+      const events = state.data.chart_events || [];
+      const markers = events.map((ev) => {
+        if (ev.kind === 'death_cross') {
+          return { time: ev.time, position: 'aboveBar', color: '#089981', shape: 'arrowDown', text: ev.label };
+        }
+        if (ev.kind === 'breakout') {
+          return { time: ev.time, position: 'belowBar', color: '#F59E0B', shape: 'circle', text: ev.label };
+        }
+        if (ev.kind === 'bull_div') {
+          return { time: ev.time, position: 'belowBar', color: '#38BDF8', shape: 'square', text: ev.label };
+        }
+        return { time: ev.time, position: 'belowBar', color: '#F23645', shape: 'arrowUp', text: ev.label };
+      });
+      candleSeries.setMarkers(markers);
+    } else {
+      candleSeries.setMarkers([]);
+    }
+
+    updateHudByBar(getLatestBar());
+  }
+
+  function applyChartRange(rangeKey) {
+    state.range = rangeKey;
+    document.querySelectorAll('#range-group .seg-btn').forEach((b) => {
+      b.classList.toggle('active', b.dataset.range === rangeKey);
+    });
+    if (!state.chartsReady || !state.data) return;
+    const total = (state.data.kline || []).length;
+    if (!total) return;
+
+    state.isSyncingRange = true;
+    const to = total + 4;
+    const from = rangeKey === 'ALL' ? 0 : Math.max(0, total - parseInt(rangeKey, 10));
+    [mainChart, volChart, macdChart].forEach((c) => {
+      c.timeScale().setVisibleLogicalRange({ from, to });
+    });
+    state.isSyncingRange = false;
+  }
+
+  function renderCharts() {
+    initChartsOnce();
+    if (!state.chartsReady || !state.data) return;
+    const kl = state.data.kline || [];
+    state.klineByTime.clear();
+    kl.forEach((b) => state.klineByTime.set(b.time, b));
+
+    candleSeries.setData(kl.map((b) => ({ time: b.time, open: b.open, high: b.high, low: b.low, close: b.close })));
+    ma5Series.setData(kl.filter((b) => b.ma5 !== null).map((b) => ({ time: b.time, value: b.ma5 })));
+    ma10Series.setData(kl.filter((b) => b.ma10 !== null).map((b) => ({ time: b.time, value: b.ma10 })));
+    ma20Series.setData(kl.filter((b) => b.ma20 !== null).map((b) => ({ time: b.time, value: b.ma20 })));
+    ma60Series.setData(kl.filter((b) => b.ma60 !== null).map((b) => ({ time: b.time, value: b.ma60 })));
+
+    volSeries.setData(kl.map((b) => ({
+      time: b.time,
+      value: b.volume,
+      color: b.close >= b.open ? 'rgba(242, 54, 69, 0.58)' : 'rgba(8, 153, 129, 0.58)',
+    })));
+    volMa5Series.setData(kl.filter((b) => b.vol_ma5 !== null).map((b) => ({ time: b.time, value: b.vol_ma5 })));
+
+    macdHistSeries.setData(kl.map((b) => ({
+      time: b.time,
+      value: b.hist,
+      color: b.hist >= 0 ? 'rgba(242, 54, 69, 0.72)' : 'rgba(8, 153, 129, 0.72)',
+    })));
+    difSeries.setData(kl.filter((b) => b.dif !== null).map((b) => ({ time: b.time, value: b.dif })));
+    deaSeries.setData(kl.filter((b) => b.dea !== null).map((b) => ({ time: b.time, value: b.dea })));
+
+    applyChartLayers();
+    applyChartRange(state.range);
+  }
+
+  function renderAll(rerenderCharts = true) {
+    renderHeaderAndKpis();
+    renderSignalsGrid();
+    renderWeightsAndHistory();
+    renderVerdictAndBrief();
+    renderDrawerFields();
+    if (rerenderCharts) renderCharts();
+    else applyChartLayers();
+    if (window.lucide) window.lucide.createIcons();
+  }
+
+  // -------------------------------------------------------------------------
+  // API Calls & Event Wiring
+  // -------------------------------------------------------------------------
+  async function requestJson(url, opts = {}) {
+    const resp = await fetch(url, opts);
+    if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+    return await resp.json();
+  }
+
+  function setLoading(btnId, busy) {
+    const btn = $(btnId);
+    if (!btn) return;
+    btn.disabled = busy;
+    const icon = btn.querySelector('svg, i');
+    if (icon) icon.classList.toggle('spin', busy);
+  }
+
+  async function loadDashboard() {
+    try {
+      state.data = await requestJson('/api/dashboard');
+      renderAll(true);
+    } catch (err) {
+      showToast(`数据加载失败: ${err.message}`, '#F23645');
+    }
+  }
+
+  $('btn-refresh').addEventListener('click', async () => {
+    setLoading('btn-refresh', true);
+    try {
+      state.data = await requestJson('/api/refresh', { method: 'POST' });
+      renderAll(true);
+      showToast('已同步最新实时快照与增量 K 线', '#089981');
+    } catch (err) {
+      showToast(`刷新失败: ${err.message}`, '#F23645');
+    } finally {
+      setLoading('btn-refresh', false);
+    }
+  });
+
+  $('btn-refetch').addEventListener('click', async () => {
+    setLoading('btn-refetch', true);
+    try {
+      state.data = await requestJson('/api/refetch-5y', { method: 'POST' });
+      renderAll(true);
+      showToast(`已重拉近 5 年 K 线（共 ${state.data.cache_info?.kline_count || 0} 根）`, '#3B82F6');
+    } catch (err) {
+      showToast(`重拉失败: ${err.message}`, '#F23645');
+    } finally {
+      setLoading('btn-refetch', false);
+    }
+  });
+
+  function syncPrivacyUi() {
+    $('privacy-switch').classList.toggle('on', state.privacy);
+  }
+  syncPrivacyUi();
+
+  $('btn-privacy').addEventListener('click', () => {
+    state.privacy = !state.privacy;
+    localStorage.setItem('etf159915_privacy', state.privacy ? '1' : '0');
+    syncPrivacyUi();
+    renderAll(false);
+    showToast(state.privacy ? '已开启隐私模式（持仓金额已隐藏）' : '已关闭隐私模式', '#3B82F6');
+  });
+
+  // Drawer Open / Close
+  function setDrawer(open) {
+    $('drawer-backdrop').classList.toggle('open', open);
+    $('drawer-panel').classList.toggle('open', open);
+  }
+  $('btn-settings').addEventListener('click', () => setDrawer(true));
+  $('btn-close-drawer').addEventListener('click', () => setDrawer(false));
+  $('drawer-backdrop').addEventListener('click', () => setDrawer(false));
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') setDrawer(false);
+  });
+
+  // Save Config Form
+  $('config-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const btn = $('btn-save-config');
+    btn.disabled = true;
+    try {
+      const payload = {
+        cost_price: parseFloat($('inp-cost').value || '0'),
+        shares: parseInt($('inp-shares').value || '0', 10),
+        target_price: parseFloat($('inp-target').value || '0'),
+        stop_loss_price: parseFloat($('inp-stop').value || '0'),
+      };
+      state.data = await requestJson('/api/config', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      renderAll(false);
+      setDrawer(false);
+      showToast('持仓与风控参数已保存至 config.json', '#089981');
+    } catch (err) {
+      showToast(`保存失败: ${err.message}`, '#F23645');
+    } finally {
+      btn.disabled = false;
+    }
+  });
+
+  // Range switcher
+  document.querySelectorAll('#range-group .seg-btn').forEach((btn) => {
+    btn.addEventListener('click', () => applyChartRange(btn.dataset.range));
+  });
+
+  // Layer toggle pills
+  document.querySelectorAll('#layer-toggles .toggle-pill').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const key = btn.dataset.layer;
+      state.layers[key] = !state.layers[key];
+      btn.classList.toggle('active', state.layers[key]);
+      applyChartLayers();
+    });
+  });
+
+  // Copy Markdown
+  $('btn-copy-md').addEventListener('click', async () => {
+    const text = getBriefMarkdown();
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch (_) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      ta.remove();
+    }
+    const span = $('btn-copy-md').querySelector('span');
+    span.textContent = '已复制';
+    showToast('已复制今日 Markdown 简报到剪贴板', '#089981');
+    setTimeout(() => { span.textContent = '复制 Markdown'; }, 1800);
+  });
+
+  // Download .md
+  $('btn-download-md').addEventListener('click', () => {
+    window.location.href = `/api/export-md?privacy=${state.privacy ? 'true' : 'false'}`;
+  });
+
+  // Boot
+  if (window.lucide) window.lucide.createIcons();
+  loadDashboard();
+})();
+</script>
+</body>
+</html>
